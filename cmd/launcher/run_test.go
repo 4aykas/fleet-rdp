@@ -49,6 +49,10 @@ func newDeps(exe []byte, r *rec) deps {
 			r.calls = append(r.calls, "ask")
 			return false
 		},
+		allowSaved: func() error {
+			r.calls = append(r.calls, "allow")
+			return nil
+		},
 		monitorCount: func() int { return 1 },
 		start: func(args []string) error {
 			r.calls = append(r.calls, "start")
@@ -67,7 +71,7 @@ func TestRunHappyPath(t *testing.T) {
 	if name != "SGCLOUD" {
 		t.Errorf("name = %q", name)
 	}
-	if want := []string{"reach", "cert", "cred", "start"}; !reflect.DeepEqual(r.calls, want) {
+	if want := []string{"reach", "cert", "cred", "allow", "start"}; !reflect.DeepEqual(r.calls, want) {
 		t.Errorf("order = %v, want %v", r.calls, want)
 	}
 	if r.credArg != [3]string{"TERMSRV/10.0.0.5", "vlad", "Dummy-Pass-1!"} {
@@ -153,8 +157,19 @@ func TestRunFailures(t *testing.T) {
 		if _, err := run(d); err != nil {
 			t.Fatalf("got %v, want nil", err)
 		}
-		if want := []string{"reach", "cert", "cred", "start"}; !reflect.DeepEqual(r.calls, want) {
+		if want := []string{"reach", "cert", "cred", "allow", "start"}; !reflect.DeepEqual(r.calls, want) {
 			t.Errorf("calls = %v, want %v", r.calls, want)
+		}
+	})
+	t.Run("mstsc settings that cannot be changed are not fatal", func(t *testing.T) {
+		r := &rec{}
+		d := newDeps(template(t, sample()), r)
+		d.allowSaved = func() error { return boom }
+		if _, err := run(d); err != nil {
+			t.Fatalf("got %v, want nil", err)
+		}
+		if len(r.started) == 0 {
+			t.Error("mstsc must still start")
 		}
 	})
 	t.Run("credential", func(t *testing.T) {
@@ -206,7 +221,7 @@ func TestRunUnreachableCancel(t *testing.T) {
 		t.Fatalf("err = %v, want errCancelled", err)
 	}
 	for _, c := range r.calls {
-		if c == "cert" || c == "cred" || c == "start" {
+		if c == "cert" || c == "cred" || c == "allow" || c == "start" {
 			t.Fatalf("%s ran after Cancel: %v", c, r.calls)
 		}
 	}

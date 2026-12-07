@@ -29,6 +29,7 @@ type deps struct {
 	writeCred    func(target, user, password string) error
 	reach        func(host string, port int) error
 	askRetry     func(title, text string) bool
+	allowSaved   func() error
 	monitorCount func() int
 	start        func(args []string) error
 }
@@ -89,6 +90,8 @@ func run(d deps) (string, error) {
 	if err := d.writeCred("TERMSRV/"+launch.BareHost(p.Host), p.User, p.Password); err != nil {
 		return p.Name, fmt.Errorf("could not save the login: %w", err)
 	}
+	// Not fatal: at worst mstsc asks for the login, as it did before.
+	_ = d.allowSaved()
 	multi := launch.ChooseMulti(d.monitorCount(), p.Monitors, d.flags)
 	if err := d.start(launch.MstscArgs(p.Host, p.Port, multi)); err != nil {
 		return p.Name, err

@@ -42,8 +42,15 @@ func main() {
 			}
 			return c.Close()
 		},
-		askRetry:     askRetry,
-		writeCred:    credstore.Write,
+		askRetry:  askRetry,
+		writeCred: credstore.Write,
+		allowSaved: func() error {
+			path, err := launch.DefaultRdpPath()
+			if err != nil {
+				return err
+			}
+			return launch.AllowSavedCredentials(path)
+		},
 		monitorCount: launch.MonitorCount,
 		start:        launch.StartMstsc,
 	}
